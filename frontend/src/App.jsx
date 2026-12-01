@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
+import Loader from './components/Loader';
 import SharedLayout from './components/SharedLayout';
 import PrivateRoute from './routes/PrivateRoute';
 import RestrictedRoute from './routes/RestrictedRoute';
@@ -21,6 +22,7 @@ function App() {
   return (
     <BrowserRouter>
       <Toaster position="top-center" toastOptions={{ duration: 4000 }} />
+      <Loader />
       <Routes>
         <Route path="/" element={<SharedLayout />}>
           <Route index element={<Navigate to="/welcome" replace />} />
