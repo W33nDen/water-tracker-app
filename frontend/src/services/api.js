@@ -1,4 +1,5 @@
 import axios from 'axios';
+import useLoaderStore from '../store/loaderStore';
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5000/api',
@@ -10,13 +11,18 @@ const api = axios.create({
 // Request interceptor — attach JWT to every request when the user is logged in.
 // The backend also accepts an httpOnly cookie, but cross-site deployments
 // (Vercel ↔ Render) won't send it, so the Bearer header is the single source of truth.
-api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token');
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-  return config;
-});
+api.interceptors.request.use(
+  (config) => {
+    const token = localStorage.getItem('token');
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    config.__tracked = true;
+    useLoaderStore.getState().increment();
+    return config;
+  },
+  (error) => Promise.reject(error)
+);
 
 /**
  * Called when an authenticated request comes back 401 (expired token,
@@ -29,8 +35,18 @@ export function setUnauthorizedHandler(handler) {
 }
 
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    if (response.config?.__tracked) {
+      response.config.__tracked = false;
+      useLoaderStore.getState().decrement();
+    }
+    return response;
+  },
   (error) => {
+    if (error.config?.__tracked) {
+      error.config.__tracked = false;
+      useLoaderStore.getState().decrement();
+    }
     const { response, config } = error;
     // /auth/* 401s mean "wrong credentials" or "already logged out" — not a dead session.
     const isAuthEndpoint = config?.url?.startsWith('/auth/');
