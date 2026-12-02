@@ -48,3 +48,18 @@ export async function updateWater(id, payload) {
 export async function deleteWater(id) {
   await api.delete(`/water/${id}`);
 }
+
+/**
+ * GET /api/water/month?month=YYYY-MM&tz=<IANA zone>
+ * Returns monthly water intake statistics for every day of the month.
+ *
+ * @param {string} [month] - "YYYY-MM", defaults to current month on backend
+ * @returns {Promise<Array<{ date: string, dailyNorma: string, percentage: string, servings: number }>>}
+ */
+export async function getMonthStats(month) {
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const params = { tz };
+  if (month) params.month = month;
+  const { data } = await api.get('/water/month', { params });
+  return data;
+}

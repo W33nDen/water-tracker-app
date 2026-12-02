@@ -3,6 +3,7 @@ import DailyNorma from '../components/DailyNorma';
 import WaterRatioPanel from '../components/WaterRatioPanel';
 import TodayWaterList from '../components/TodayWaterList';
 import TodayListModal from '../components/TodayListModal';
+import MonthStatsTable from '../components/MonthStatsTable';
 import useWaterStore from '../store/waterStore';
 
 /**
@@ -38,9 +39,10 @@ function HomePage() {
           <WaterRatioPanel onAddWater={openAdd} />
         </div>
 
-        {/* Right column — today's list */}
-        <div className="flex-1">
+        {/* Right column — today's list + month stats */}
+        <div className="flex w-full flex-1 flex-col gap-6 rounded-[10px] bg-bg-light px-2 py-6 shadow-card tablet:px-6 tablet:py-8">
           <TodayWaterList onEdit={openEdit} onDelete={handleDelete} onAdd={openAdd} />
+          <MonthStatsTable />
         </div>
       </div>
 
