@@ -44,4 +44,14 @@ const getTodayWater = async (req, res) => {
   res.status(200).json(data);
 };
 
-module.exports = { addWater, editWater, removeWater, getTodayWater };
+/**
+ * GET /api/water/month?month=YYYY-MM&tz=<IANA zone>
+ * Returns daily water statistics for every day of the requested month.
+ */
+const getMonthWater = async (req, res) => {
+  const { month, tz = 'UTC' } = req.query;
+  const data = await waterService.getMonthWater(req.userId, month, tz);
+  res.status(200).json(data);
+};
+
+module.exports = { addWater, editWater, removeWater, getTodayWater, getMonthWater };

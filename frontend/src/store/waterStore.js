@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { getTodayWater, addWater, updateWater, deleteWater } from '../services/waterApi';
+import useMonthStatsStore from './monthStatsStore';
 
 /**
  * Water tracking store (issue #10).
@@ -40,7 +41,7 @@ const useWaterStore = create((set, get) => ({
    */
   add: async (payload) => {
     await addWater(payload);
-    await get().fetchToday();
+    await Promise.all([get().fetchToday(), useMonthStatsStore.getState().refresh()]);
   },
 
   /**
@@ -50,7 +51,7 @@ const useWaterStore = create((set, get) => ({
    */
   update: async (id, payload) => {
     await updateWater(id, payload);
-    await get().fetchToday();
+    await Promise.all([get().fetchToday(), useMonthStatsStore.getState().refresh()]);
   },
 
   /**
@@ -59,7 +60,7 @@ const useWaterStore = create((set, get) => ({
    */
   remove: async (id) => {
     await deleteWater(id);
-    await get().fetchToday();
+    await Promise.all([get().fetchToday(), useMonthStatsStore.getState().refresh()]);
   },
 }));
 

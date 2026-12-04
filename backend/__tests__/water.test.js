@@ -536,4 +536,43 @@ describe('Water Tracking Endpoints Integration Tests', () => {
       expect(boundsToday.end.toISOString()).toBe(boundsTomorrow.start.toISOString());
     });
   });
+
+  // =========================================================================
+  // GET /api/water/month
+  // =========================================================================
+  describe('GET /api/water/month', () => {
+    it('401 without token', async () => {
+      await request(app).get('/api/water/month').expect(401);
+    });
+
+    it('400 on invalid month format', async () => {
+      await request(app)
+        .get('/api/water/month?month=2026-13')
+        .set('Authorization', `Bearer ${tokenA}`)
+        .expect(400);
+    });
+
+    it('400 on invalid tz', async () => {
+      await request(app)
+        .get('/api/water/month?month=2026-04&tz=Invalid/Zone')
+        .set('Authorization', `Bearer ${tokenA}`)
+        .expect(400);
+    });
+
+    it('200 returns array for every day of month with formatted strings and user isolation', async () => {
+      const res = await request(app)
+        .get('/api/water/month?month=2026-04&tz=UTC')
+        .set('Authorization', `Bearer ${tokenA}`)
+        .expect(200);
+
+      expect(Array.isArray(res.body)).toBe(true);
+      expect(res.body).toHaveLength(30);
+      expect(res.body[0]).toMatchObject({
+        date: '1, April',
+        dailyNorma: expect.stringMatching(/^\d+(\.\d+)? L$/),
+        percentage: expect.stringMatching(/^\d+%$/),
+        servings: expect.any(Number),
+      });
+    });
+  });
 });

@@ -1,7 +1,8 @@
 const express = require('express');
 const authenticate = require('../middlewares/authenticate');
 const validateBody = require('../middlewares/validateBody');
-const { createWaterSchema, updateWaterSchema } = require('../schemas/waterSchemas');
+const validateQuery = require('../middlewares/validateQuery');
+const { createWaterSchema, updateWaterSchema, monthQuerySchema } = require('../schemas/waterSchemas');
 const waterController = require('../controllers/waterController');
 
 const router = express.Router();
@@ -16,6 +17,18 @@ const router = express.Router();
  *   401 - Unauthorized
  */
 router.get('/today', authenticate, waterController.getTodayWater);
+
+/**
+ * @route GET /api/water/month
+ * @desc  Get monthly water intake statistics for every day of the month
+ * @access Private
+ * @query { month?: string (YYYY-MM), tz?: string (IANA timezone, defaults to UTC) }
+ * @responses
+ *   200 - OK [{ date: "5, April", dailyNorma: "1.8 L", percentage: "60%", servings: 6 }]
+ *   400 - Validation error (invalid month or tz)
+ *   401 - Unauthorized
+ */
+router.get('/month', authenticate, validateQuery(monthQuerySchema), waterController.getMonthWater);
 
 /**
  * @route POST /api/water
