@@ -18,6 +18,7 @@
 - **Node.js** + **Express** — REST API сервер
 - **PostgreSQL (Neon)** + **Prisma** — serverless база даних та ORM
 - **JWT** — аутентифікація
+- **Swagger UI (`swagger-ui-express`)** — інтерактивна документація OpenAPI 3.0.3
 - **Jest** + **Supertest** — тестування
 
 ## 📁 Структура проєкту
@@ -66,6 +67,17 @@ Logout очищає cookie і анулює токен у БД. Налаштув�
 ## 📊 Місячна статистика (`GET /api/water/month`)
 
 Ендпоінт `GET /api/water/month?month=YYYY-MM&tz=<IANA>` виконує один запит до БД за діапазоном `[початок місяця, початок наступного місяця)` у UTC відповідно до переданого `tz` і групує записи по локальних днях на бекенді. Оскільки історія змін денної норми в БД не зберігається, для всіх днів місяця використовується поточне значення `User.dailyNorma`.
+
+## 📚 Документація API
+
+- **Локально:** `http://localhost:5000/api/docs` (порт береться зі змінної `PORT`, за замовчуванням `5000`)
+- **Production (деплой):** `https://<backend-host>/api/docs` *(URL буде додано після деплою)*
+- **Сира OpenAPI-специфікація (JSON):** `/api/docs.json` (також налаштовано redirect `GET /api-docs` → `/api/docs`)
+
+**Як авторизуватись у Swagger UI:**
+1. Виконайте `POST /api/auth/signup` або `POST /api/auth/signin` та скопіюйте `token` із тіла відповіді.
+2. Натисніть кнопку **Authorize** у верхній частині Swagger UI, оберіть `bearerAuth` і вставте скопійований токен.
+3. Схема `cookieAuth` (httpOnly cookie `token`) працює автоматично лише за умови однакового origin із сервером.
 
 ## 👥 Розподіл ролей
 
