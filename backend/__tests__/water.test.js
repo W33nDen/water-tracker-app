@@ -612,5 +612,16 @@ describe('Water Tracking Endpoints Integration Tests', () => {
         servings: 0,
       });
     });
+
+    it('200 defaults to current month in UTC when month and tz are omitted', async () => {
+      const res = await request(app)
+        .get('/api/water/month')
+        .set('Authorization', `Bearer ${tokenA}`)
+        .expect(200);
+
+      expect(Array.isArray(res.body)).toBe(true);
+      expect(res.body.length).toBeGreaterThanOrEqual(28);
+      expect(res.body.length).toBeLessThanOrEqual(31);
+    });
   });
 });
