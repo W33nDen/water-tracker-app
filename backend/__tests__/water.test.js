@@ -541,6 +541,20 @@ describe('Water Tracking Endpoints Integration Tests', () => {
   // GET /api/water/month
   // =========================================================================
   describe('GET /api/water/month', () => {
+    let tokenA;
+    let tokenB;
+
+    beforeAll(async () => {
+      ({ token: tokenA } = await createUser('month_a', 2000));
+      ({ token: tokenB } = await createUser('month_b', 2000));
+    });
+
+    beforeEach(async () => {
+      await prisma.waterRecord.deleteMany({
+        where: { user: { email: { endsWith: '@test.watertracker.dev' } } },
+      });
+    });
+
     it('401 without token', async () => {
       await request(app).get('/api/water/month').expect(401);
     });
@@ -560,18 +574,42 @@ describe('Water Tracking Endpoints Integration Tests', () => {
     });
 
     it('200 returns array for every day of month with formatted strings and user isolation', async () => {
-      const res = await request(app)
+      await request(app)
+        .post('/api/water')
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({ volume: 500, time: '2026-04-05T10:00:00.000Z' })
+        .expect(201);
+
+      const resA = await request(app)
         .get('/api/water/month?month=2026-04&tz=UTC')
         .set('Authorization', `Bearer ${tokenA}`)
         .expect(200);
 
-      expect(Array.isArray(res.body)).toBe(true);
-      expect(res.body).toHaveLength(30);
-      expect(res.body[0]).toMatchObject({
+      expect(Array.isArray(resA.body)).toBe(true);
+      expect(resA.body).toHaveLength(30);
+      expect(resA.body[0]).toMatchObject({
         date: '1, April',
-        dailyNorma: expect.stringMatching(/^\d+(\.\d+)? L$/),
-        percentage: expect.stringMatching(/^\d+%$/),
-        servings: expect.any(Number),
+        dailyNorma: '2 L',
+        percentage: '0%',
+        servings: 0,
+      });
+      expect(resA.body[4]).toEqual({
+        date: '5, April',
+        dailyNorma: '2 L',
+        percentage: '25%',
+        servings: 1,
+      });
+
+      const resB = await request(app)
+        .get('/api/water/month?month=2026-04&tz=UTC')
+        .set('Authorization', `Bearer ${tokenB}`)
+        .expect(200);
+
+      expect(resB.body[4]).toEqual({
+        date: '5, April',
+        dailyNorma: '2 L',
+        percentage: '0%',
+        servings: 0,
       });
     });
   });
