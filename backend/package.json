@@ -7,8 +7,8 @@
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
     "postinstall": "prisma generate",
-    "test": "jest --coverage --detectOpenHandles --forceExit",
-    "test:coverage": "jest --coverage --detectOpenHandles --forceExit",
+    "test": "jest --runInBand --coverage --detectOpenHandles --forceExit",
+    "test:coverage": "jest --runInBand --coverage --detectOpenHandles --forceExit",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:seed": "node prisma/seed.js"
