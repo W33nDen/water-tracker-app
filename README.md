@@ -42,6 +42,10 @@ npm install
 npm run dev            # development з nodemon
 ```
 
+#### Тести та локальна тестова БД
+
+Тести (`cd backend && npm test`) запускаються **однією командою** із перевіркою покриття (`>= 70%` statements, branches, functions, lines). Для захисту від випадкового запису в production/Neon БД у `backend/__tests__/setup/env.js` діє fail-closed перевірка: тести вимагають файл `backend/.env.test` із `DATABASE_URL` на `localhost` або `127.0.0.1` (наприклад, локальний Postgres у Docker на порту `5433` з застосованими `npx prisma migrate deploy`).
+
 ### Frontend
 
 ```bash
