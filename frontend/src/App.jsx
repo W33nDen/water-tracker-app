@@ -9,6 +9,8 @@ import WelcomePage from './pages/WelcomePage';
 import SigninPage from './pages/SigninPage';
 import SignupPage from './pages/SignupPage';
 import HomePage from './pages/HomePage';
+import ForgotPasswordPage from './pages/ForgotPasswordPage';
+import ResetPasswordPage from './pages/ResetPasswordPage';
 import useAuthStore from './store/authStore';
 
 function App() {
@@ -43,6 +45,16 @@ function App() {
               </RestrictedRoute>
             }
           />
+          <Route
+            path="forgot-password"
+            element={
+              <RestrictedRoute>
+                <ForgotPasswordPage />
+              </RestrictedRoute>
+            }
+          />
+          {/* Public on purpose: the emailed link must work even if this browser is signed in */}
+          <Route path="reset-password" element={<ResetPasswordPage />} />
           <Route
             path="home"
             element={

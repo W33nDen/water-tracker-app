@@ -19,11 +19,14 @@ const password = yup
 
 export const signinSchema = yup.object({ email, password });
 
-export const signupSchema = yup.object({
-  email,
-  password,
-  repeatPassword: yup
-    .string()
-    .required('Repeat your password')
-    .oneOf([yup.ref('password')], 'Passwords do not match'),
-});
+const repeatPassword = yup
+  .string()
+  .required('Repeat your password')
+  .oneOf([yup.ref('password')], 'Passwords do not match');
+
+export const signupSchema = yup.object({ email, password, repeatPassword });
+
+/** Issue #30 — ForgotPasswordPage / ResetPasswordPage */
+export const forgotPasswordSchema = yup.object({ email });
+
+export const resetPasswordSchema = yup.object({ password, repeatPassword });

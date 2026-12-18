@@ -1,9 +1,16 @@
+const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const prisma = require('../config/prisma');
 const config = require('../config');
 const HttpError = require('../helpers/HttpError');
 const { publicUserSelect } = require('../helpers/userSelect');
+const sendEmail = require('../helpers/sendEmail');
+
+/** A new reset email is not sent if the previous one went out less than this long ago. */
+const RESET_EMAIL_COOLDOWN_MS = 60 * 1000;
+
+const hashResetToken = (rawToken) => crypto.createHash('sha256').update(rawToken).digest('hex');
 
 /**
  * Registers a new user.
@@ -112,8 +119,92 @@ const logout = async (userId) => {
   });
 };
 
+/**
+ * Starts the "Forgot your password?" flow (issue #30).
+ * Always resolves the same way, whether the email exists or not, so the
+ * endpoint can't be used to find out which emails are registered.
+ * Only a SHA-256 hash of the token is stored; the raw token goes in the email link.
+ *
+ * @param {string} email
+ * @returns {Promise<void>}
+ */
+const requestPasswordReset = async (email) => {
+  const normalizedEmail = email.trim().toLowerCase();
+  const user = await prisma.user.findUnique({ where: { email: normalizedEmail } });
+  if (!user) return;
+
+  const ttlMs = config.resetPasswordTtlMinutes * 60 * 1000;
+  const now = Date.now();
+
+  // Anti-spam: skip if the previous link was issued less than a minute ago
+  if (user.resetPasswordExpires) {
+    const issuedAt = user.resetPasswordExpires.getTime() - ttlMs;
+    if (now - issuedAt < RESET_EMAIL_COOLDOWN_MS) return;
+  }
+
+  const rawToken = crypto.randomBytes(32).toString('hex');
+  await prisma.user.update({
+    where: { id: user.id },
+    data: {
+      resetPasswordToken: hashResetToken(rawToken),
+      resetPasswordExpires: new Date(now + ttlMs),
+    },
+  });
+
+  const clientUrl = config.clientUrl.split(',')[0].trim().replace(/\/+$/, '');
+  const link = `${clientUrl}/reset-password?token=${rawToken}`;
+  const minutes = config.resetPasswordTtlMinutes;
+
+  try {
+    await sendEmail({
+      to: user.email,
+      subject: 'Reset your password — Tracker of water',
+      text: `To set a new password, open this link (valid for ${minutes} minutes):\n${link}\n\nIf you didn't ask for this, just ignore this email.`,
+      html: `<div style="font-family:Roboto,Arial,sans-serif;color:#2F2F2F;line-height:1.5">
+  <h2 style="color:#407BFF;margin:0 0 16px">Tracker of water</h2>
+  <p>Someone asked to reset the password for this account.</p>
+  <p><a href="${link}" style="display:inline-block;padding:10px 30px;background:#407BFF;color:#fff;border-radius:10px;text-decoration:none;font-weight:500">Set a new password</a></p>
+  <p style="font-size:14px">The link is valid for ${minutes} minutes. If you didn't ask for this, just ignore this email.</p>
+</div>`,
+    });
+  } catch (error) {
+    console.error('[requestPasswordReset] email failed:', error.message);
+    throw HttpError(500, 'Failed to send the reset email. Please try again later.');
+  }
+};
+
+/**
+ * Sets a new password using the token from the reset email (issue #30).
+ * The token is single-use; all active sessions are ended.
+ *
+ * @param {string} rawToken
+ * @param {string} password
+ * @returns {Promise<void>}
+ */
+const resetPassword = async (rawToken, password) => {
+  const user = await prisma.user.findUnique({
+    where: { resetPasswordToken: hashResetToken(rawToken) },
+  });
+
+  if (!user || !user.resetPasswordExpires || user.resetPasswordExpires.getTime() < Date.now()) {
+    throw HttpError(400, 'Reset link is invalid or has expired');
+  }
+
+  await prisma.user.update({
+    where: { id: user.id },
+    data: {
+      password: await bcrypt.hash(password, 10),
+      resetPasswordToken: null,
+      resetPasswordExpires: null,
+      token: null,
+    },
+  });
+};
+
 module.exports = {
   register,
   login,
   logout,
+  requestPasswordReset,
+  resetPassword,
 };
