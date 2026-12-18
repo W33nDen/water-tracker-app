@@ -34,8 +34,30 @@ const logout = async (req, res) => {
   res.status(204).send();
 };
 
+/**
+ * Sends a password reset link (issue #30). Same response whether or not the email exists.
+ */
+const forgotPassword = async (req, res) => {
+  await authService.requestPasswordReset(req.body.email);
+  res.status(200).json({
+    message: 'If an account with this email exists, we have sent a password reset link',
+  });
+};
+
+/**
+ * Sets a new password from the reset link (issue #30).
+ */
+const resetPassword = async (req, res) => {
+  const { token, password } = req.body;
+  await authService.resetPassword(token, password);
+  clearAuthCookie(res);
+  res.status(200).json({ message: 'Password has been changed' });
+};
+
 module.exports = {
   signup,
   signin,
   logout,
+  forgotPassword,
+  resetPassword,
 };

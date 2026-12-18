@@ -18,5 +18,14 @@ module.exports = {
     apiKey: process.env.CLOUDINARY_API_KEY || '',
     apiSecret: process.env.CLOUDINARY_API_SECRET || '',
   },
+  // Password reset emails (issue #30). Sent through the Brevo HTTP API, because
+  // Render Free blocks outbound SMTP ports. Without BREVO_API_KEY nothing is sent
+  // and, outside production/test, the reset link is printed to the server console.
+  mail: {
+    brevoApiKey: process.env.BREVO_API_KEY || '',
+    fromEmail: process.env.MAIL_FROM_EMAIL || '',
+    fromName: process.env.MAIL_FROM_NAME || 'Tracker of water',
+  },
+  resetPasswordTtlMinutes: Number(process.env.RESET_PASSWORD_TTL_MINUTES) || 60,
   prisma: require('./prisma'),
 };

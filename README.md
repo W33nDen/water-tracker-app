@@ -82,6 +82,10 @@ npm run dev                  # Vite dev server на http://localhost:5173
 | `CLOUDINARY_CLOUD_NAME` | `your_cloud_name` | *із панелі Cloudinary* | Ім'я хмарного сховища аватарів |
 | `CLOUDINARY_API_KEY` | `your_api_key` | *із панелі Cloudinary* | API-ключ Cloudinary |
 | `CLOUDINARY_API_SECRET` | `your_api_secret` | *із панелі Cloudinary* | Секрет Cloudinary |
+| `BREVO_API_KEY` | *порожньо* (посилання друкується в консоль) | *із панелі Brevo → SMTP & API → API Keys* | Ключ Brevo HTTP API для листів відновлення пароля |
+| `MAIL_FROM_EMAIL` | *порожньо* | *email, підтверджений у Brevo як Sender* | Адреса відправника листів |
+| `MAIL_FROM_NAME` | `Tracker of water` | `Tracker of water` | Ім'я відправника |
+| `RESET_PASSWORD_TTL_MINUTES` | `60` | `60` | Час дії посилання для відновлення пароля (хв) |
 
 ### Frontend (`frontend/.env.local` / Vercel Build Env)
 
@@ -149,6 +153,13 @@ npm test
 Ендпоінт `GET /api/water/month?month=YYYY-MM&tz=<IANA>` виконує один запит до БД за діапазоном `[початок місяця, початок наступного місяця)` у UTC відповідно до `tz` і групує записи по локальних днях на бекенді. Оскільки історія змін денної норми в БД не зберігається, для всіх днів використовується поточне значення `User.dailyNorma`.
 
 ---
+
+## 🔑 Відновлення пароля (`Forgot your password?`)
+
+1. `POST /api/auth/forgot-password { email }` — створює одноразовий токен (у БД зберігається лише його SHA-256 хеш), надсилає лист із посиланням `CLIENT_URL/reset-password?token=...`. Відповідь однакова для зареєстрованих і незареєстрованих email; повторний лист — не частіше ніж раз на хвилину.
+2. `POST /api/auth/reset-password { token, password }` — встановлює новий пароль, анулює токен і завершує всі активні сесії.
+
+Листи надсилаються через **Brevo HTTP API**, а не SMTP, бо Render Free блокує вихідні SMTP-порти. Локально без `BREVO_API_KEY` лист не надсилається, а посилання друкується в консоль бекенду.
 
 ## 📚 Документація API
 
