@@ -122,7 +122,8 @@ npm test
    - Перед релізом виконати міграції вручну з `backend/`: `npx prisma migrate deploy` (у Render Free немає штатного `preDeployCommand`). Не використовувати `migrate dev`, `migrate reset`, `db push` чи `seed` у production.
 2. **Backend (Render Web Service):**
    - Root Directory: `backend` (описано також у кореневому `render.yaml`)
-   - Build Command: `npm ci --include=dev` (щоб `prisma` CLI з `devDependencies` був доступний)
+   - Build Command: як у `render.yaml`. `npm ci --include=dev` генерує Prisma Client через `postinstall`, потім `npm prune --omit=dev --omit=optional --ignore-scripts --no-audit` прибирає Prisma CLI та непотрібні залежності. Збірка перевіряє, що CLI відсутній і Prisma Client завантажується.
+   - Міграції виконуються окремо з підготовленого середовища, де є Prisma CLI. Під час збірки та запуску Render міграції не виконуються.
    - Start Command: `npm start`
    - Health Check Path: `/api/health`
    - Змінні середовища: `NODE_ENV=production`, `DATABASE_URL`, `JWT_SECRET`, `JWT_EXPIRES_IN=23h`, `CLIENT_URL=https://<frontend-host>`, `COOKIE_SECURE=true`, `COOKIE_SAME_SITE=none`, `CLOUDINARY_*`.
