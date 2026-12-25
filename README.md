@@ -4,11 +4,9 @@
 
 ## 🌐 Продуктові посилання (Production)
 
-- **Вебзастосунок (Frontend):** `https://<frontend-host>` *(очікується після погодженого деплою на Vercel)*
-- **API та Swagger UI:** `https://<backend-host>/api/docs` *(очікується після погодженого деплою на Render)*
-- **OpenAPI JSON:** `https://<backend-host>/api/docs.json` *(очікується після деплою)*
-
-> **Примітка:** До фактичного розгортання та smoke-перевірки наведені вище URL є очікуваними плейсхолдерами.
+- **Вебзастосунок (Frontend):** <https://project-ae9p0.vercel.app/>
+- **API та Swagger UI:** <https://water-tracker-api-3bys.onrender.com/api/docs/>
+- **OpenAPI JSON:** <https://water-tracker-api-3bys.onrender.com/api/docs.json>
 
 ---
 
@@ -154,7 +152,7 @@ npm test
 ## 📚 Документація API
 
 - **Локально:** `http://localhost:5000/api/docs` (порт береться з `PORT`, за замовчуванням `5000`)
-- **Production (очікуваний):** `https://<backend-host>/api/docs`
+- **Production:** <https://water-tracker-api-3bys.onrender.com/api/docs/>
 - **Сира OpenAPI-специфікація (JSON):** `/api/docs.json` (налаштовано також `302` redirect `GET /api-docs` → `/api/docs`)
 
 **Як авторизуватись у Swagger UI:**
