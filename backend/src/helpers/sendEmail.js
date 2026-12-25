@@ -44,7 +44,8 @@ const sendEmail = async ({ to, subject, html, text }) => {
   });
 
   if (!response.ok) {
-    throw new Error(`Brevo responded ${response.status}`);
+    const details = await response.text().catch(() => '');
+    throw new Error(`Brevo responded ${response.status}: ${details}`);
   }
   return true;
 };

@@ -35,7 +35,8 @@ const logout = async (req, res) => {
 };
 
 /**
- * Sends a password reset link (issue #30). Same response whether or not the email exists.
+ * Sends a password reset link (issues #30, #44). Always the same response:
+ * whether or not the email exists, during the cooldown, or if the email fails.
  */
 const forgotPassword = async (req, res) => {
   await authService.requestPasswordReset(req.body.email);
