@@ -4,11 +4,9 @@
 
 ## 🌐 Продуктові посилання (Production)
 
-- **Вебзастосунок (Frontend):** `https://<frontend-host>` *(очікується після погодженого деплою на Vercel)*
-- **API та Swagger UI:** `https://<backend-host>/api/docs` *(очікується після погодженого деплою на Render)*
-- **OpenAPI JSON:** `https://<backend-host>/api/docs.json` *(очікується після деплою)*
-
-> **Примітка:** До фактичного розгортання та smoke-перевірки наведені вище URL є очікуваними плейсхолдерами.
+- **Вебзастосунок (Frontend):** <https://project-ae9p0.vercel.app/>
+- **API та Swagger UI:** <https://water-tracker-api-3bys.onrender.com/api/docs/>
+- **OpenAPI JSON:** <https://water-tracker-api-3bys.onrender.com/api/docs.json>
 
 ---
 
@@ -126,7 +124,8 @@ npm test
    - Перед релізом виконати міграції вручну з `backend/`: `npx prisma migrate deploy` (у Render Free немає штатного `preDeployCommand`). Не використовувати `migrate dev`, `migrate reset`, `db push` чи `seed` у production.
 2. **Backend (Render Web Service):**
    - Root Directory: `backend` (описано також у кореневому `render.yaml`)
-   - Build Command: `npm ci --include=dev` (щоб `prisma` CLI з `devDependencies` був доступний)
+   - Build Command: як у `render.yaml`. `npm ci --include=dev` генерує Prisma Client через `postinstall`, потім `npm prune --omit=dev --omit=optional --ignore-scripts --no-audit` прибирає Prisma CLI та непотрібні залежності. Збірка перевіряє, що CLI відсутній і Prisma Client завантажується.
+   - Міграції виконуються окремо з підготовленого середовища, де є Prisma CLI. Під час збірки та запуску Render міграції не виконуються.
    - Start Command: `npm start`
    - Health Check Path: `/api/health`
    - Змінні середовища: `NODE_ENV=production`, `DATABASE_URL`, `JWT_SECRET`, `JWT_EXPIRES_IN=23h`, `CLIENT_URL=https://<frontend-host>`, `COOKIE_SECURE=true`, `COOKIE_SAME_SITE=none`, `CLOUDINARY_*`.
@@ -164,7 +163,7 @@ npm test
 ## 📚 Документація API
 
 - **Локально:** `http://localhost:5000/api/docs` (порт береться з `PORT`, за замовчуванням `5000`)
-- **Production (очікуваний):** `https://<backend-host>/api/docs`
+- **Production:** <https://water-tracker-api-3bys.onrender.com/api/docs/>
 - **Сира OpenAPI-специфікація (JSON):** `/api/docs.json` (налаштовано також `302` redirect `GET /api-docs` → `/api/docs`)
 
 **Як авторизуватись у Swagger UI:**

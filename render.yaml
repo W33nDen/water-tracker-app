@@ -4,11 +4,18 @@ services:
     runtime: node
     rootDir: backend
     plan: free
-    # --include=dev ensures Prisma CLI (devDependency) is installed even when NODE_ENV=production
-    buildCommand: npm ci --include=dev
+    # postinstall generates Prisma Client before npm drops the optional Prisma CLI peer.
+    buildCommand: >-
+      npm ci --include=dev &&
+      npm prune --omit=dev --omit=optional --ignore-scripts --no-audit &&
+      test ! -e node_modules/prisma &&
+      test ! -e node_modules/.bin/prisma &&
+      node -e 'new (require("@prisma/client").PrismaClient)()'
     startCommand: npm start
     healthCheckPath: /api/health
     envVars:
+      - key: NODE_VERSION
+        value: "24.24.0"
       - key: NODE_ENV
         value: production
       - key: PORT
