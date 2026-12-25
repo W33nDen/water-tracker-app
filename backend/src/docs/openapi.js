@@ -378,7 +378,7 @@ const openapiSpec = {
         summary: 'Запит на відновлення пароля',
         description:
           'Надсилає на email посилання `CLIENT_URL/reset-password?token=...` (дійсне `RESET_PASSWORD_TTL_MINUTES`, за замовчуванням 60 хв). ' +
-          'Відповідь однакова незалежно від того, чи зареєстрований email. Повторний лист — не частіше ніж раз на хвилину. ' +
+          'Відповідь 200 однакова незалежно від того, чи зареєстрований email, чи діє пауза, чи стався збій пошти. Повторний лист — не частіше ніж раз на хвилину. ' +
           'Без `BREVO_API_KEY` лист не надсилається, а в development посилання друкується в консоль сервера.',
         operationId: 'forgotPassword',
         security: [],
@@ -406,15 +406,6 @@ const openapiSpec = {
             },
           },
           400: { $ref: '#/components/responses/ValidationError' },
-          500: {
-            description: 'Не вдалося надіслати лист',
-            content: {
-              'application/json': {
-                schema: { $ref: '#/components/schemas/Error' },
-                example: { message: 'Failed to send the reset email. Please try again later.', stack: null },
-              },
-            },
-          },
         },
       },
     },

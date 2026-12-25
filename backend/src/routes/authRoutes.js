@@ -50,9 +50,8 @@ router.post('/logout', authenticate, authController.logout);
  * @access Public
  * @body { email }
  * @responses
- *   200 - OK { message } (same response whether or not the email is registered)
+ *   200 - OK { message } (same response whether email exists, is on cooldown, or mail fails)
  *   400 - Validation error
- *   500 - The email could not be sent
  */
 router.post('/forgot-password', validateBody(forgotPasswordSchema), authController.forgotPassword);
 

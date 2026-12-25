@@ -130,26 +130,30 @@ const logout = async (userId) => {
  */
 const requestPasswordReset = async (email) => {
   const normalizedEmail = email.trim().toLowerCase();
-  const user = await prisma.user.findUnique({ where: { email: normalizedEmail } });
-  if (!user) return;
-
   const ttlMs = config.resetPasswordTtlMinutes * 60 * 1000;
   const now = Date.now();
-
-  // Anti-spam: skip if the previous link was issued less than a minute ago
-  if (user.resetPasswordExpires) {
-    const issuedAt = user.resetPasswordExpires.getTime() - ttlMs;
-    if (now - issuedAt < RESET_EMAIL_COOLDOWN_MS) return;
-  }
-
+  const cooldownCutoff = new Date(now + ttlMs - RESET_EMAIL_COOLDOWN_MS);
+  const newExpires = new Date(now + ttlMs);
   const rawToken = crypto.randomBytes(32).toString('hex');
-  await prisma.user.update({
-    where: { id: user.id },
+
+  // Atomically check existence + cooldown and persist the new hashed token.
+  // If the email doesn't exist or the previous token was issued less than
+  // RESET_EMAIL_COOLDOWN_MS ago, count is 0 and no email is sent.
+  const updated = await prisma.user.updateMany({
+    where: {
+      email: normalizedEmail,
+      OR: [
+        { resetPasswordExpires: null },
+        { resetPasswordExpires: { lte: cooldownCutoff } },
+      ],
+    },
     data: {
       resetPasswordToken: hashResetToken(rawToken),
-      resetPasswordExpires: new Date(now + ttlMs),
+      resetPasswordExpires: newExpires,
     },
   });
+
+  if (updated.count === 0) return;
 
   const clientUrl = config.clientUrl.split(',')[0].trim().replace(/\/+$/, '');
   const link = `${clientUrl}/reset-password?token=${rawToken}`;
@@ -157,7 +161,7 @@ const requestPasswordReset = async (email) => {
 
   try {
     await sendEmail({
-      to: user.email,
+      to: normalizedEmail,
       subject: 'Reset your password — Tracker of water',
       text: `To set a new password, open this link (valid for ${minutes} minutes):\n${link}\n\nIf you didn't ask for this, just ignore this email.`,
       html: `<div style="font-family:Roboto,Arial,sans-serif;color:#2F2F2F;line-height:1.5">
@@ -168,37 +172,49 @@ const requestPasswordReset = async (email) => {
 </div>`,
     });
   } catch (error) {
-    console.error('[requestPasswordReset] email failed:', error.message);
-    throw HttpError(500, 'Failed to send the reset email. Please try again later.');
+    // Log only a safe summary without tokens, links, emails, or passwords.
+    // Do not throw and do not clear cooldown state so forgot-password always
+    // returns the same 200 response and respects the cooldown on provider failure.
+    const statusMatch = String(error?.message || '').match(/\b([45]\d{2})\b/);
+    const safeReason = statusMatch
+      ? `provider status ${statusMatch[1]}`
+      : error?.name || 'Error';
+    console.error(`[requestPasswordReset] failed to send reset email (${safeReason})`);
   }
 };
 
 /**
  * Sets a new password using the token from the reset email (issue #30).
- * The token is single-use; all active sessions are ended.
+ * Token validation, consumption, password change and session invalidation
+ * happen in a single atomic UPDATE so a link can only be used once even
+ * under concurrent requests and never leaves partial state on DB error.
  *
  * @param {string} rawToken
  * @param {string} password
  * @returns {Promise<void>}
  */
 const resetPassword = async (rawToken, password) => {
-  const user = await prisma.user.findUnique({
-    where: { resetPasswordToken: hashResetToken(rawToken) },
-  });
+  const tokenHash = hashResetToken(rawToken);
+  const hashedPassword = await bcrypt.hash(password, 10);
 
-  if (!user || !user.resetPasswordExpires || user.resetPasswordExpires.getTime() < Date.now()) {
-    throw HttpError(400, 'Reset link is invalid or has expired');
-  }
-
-  await prisma.user.update({
-    where: { id: user.id },
+  const result = await prisma.user.updateMany({
+    where: {
+      resetPasswordToken: tokenHash,
+      resetPasswordExpires: {
+        gt: new Date(),
+      },
+    },
     data: {
-      password: await bcrypt.hash(password, 10),
+      password: hashedPassword,
       resetPasswordToken: null,
       resetPasswordExpires: null,
       token: null,
     },
   });
+
+  if (result.count === 0) {
+    throw HttpError(400, 'Reset link is invalid or has expired');
+  }
 };
 
 module.exports = {
