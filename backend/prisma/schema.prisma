@@ -19,9 +19,10 @@ model User {
   avatarUrl    String?
   dailyNorma   Int           @default(2000)
   token        String?
-  // Password reset (issue #30): SHA-256 hash of the emailed token + its expiry
-  resetPasswordToken   String?   @unique
-  resetPasswordExpires DateTime?
+  // Password reset (issue #30, #44): SHA-256 hash of the emailed token, its expiry, and last issue time
+  resetPasswordToken    String?   @unique
+  resetPasswordExpires  DateTime?
+  resetPasswordIssuedAt DateTime?
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
   waterRecords WaterRecord[]

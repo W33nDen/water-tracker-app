@@ -39,6 +39,7 @@ describe('Password reset (issue #30)', () => {
   });
 
   afterEach(() => {
+    jest.useRealTimers();
     jest.restoreAllMocks();
     Object.assign(config.mail, originalMail);
     process.env.NODE_ENV = originalEnv;
@@ -117,7 +118,7 @@ describe('Password reset (issue #30)', () => {
       // pretend the first link was issued 2 minutes ago
       await prisma.user.update({
         where: { email },
-        data: { resetPasswordExpires: new Date(first.resetPasswordExpires.getTime() - 2 * 60 * 1000) },
+        data: { resetPasswordIssuedAt: new Date(first.resetPasswordIssuedAt.getTime() - 2 * 60 * 1000) },
       });
       await request(app).post('/api/auth/forgot-password').send({ email });
       const second = await prisma.user.findUnique({ where: { email } });
@@ -142,6 +143,7 @@ describe('Password reset (issue #30)', () => {
       expect(res.body).toEqual({ message: GENERIC_MESSAGE });
       expect(afterFail.resetPasswordToken).toBeTruthy();
       expect(afterFail.resetPasswordExpires).toBeTruthy();
+      expect(afterFail.resetPasswordIssuedAt).toBeTruthy();
 
       expect(errSpy).toHaveBeenCalledTimes(1);
       const logged = errSpy.mock.calls[0].join(' ');
@@ -160,7 +162,7 @@ describe('Password reset (issue #30)', () => {
       fetchMock.mockResolvedValueOnce({ ok: true, status: 201, text: async () => '' });
       await prisma.user.update({
         where: { email },
-        data: { resetPasswordExpires: new Date(afterFail.resetPasswordExpires.getTime() - 2 * 60 * 1000) },
+        data: { resetPasswordIssuedAt: new Date(afterFail.resetPasswordIssuedAt.getTime() - 2 * 60 * 1000) },
       });
       const retryAfterCooldown = await request(app).post('/api/auth/forgot-password').send({ email });
       const afterRetry = await prisma.user.findUnique({ where: { email } });
@@ -239,6 +241,7 @@ describe('Password reset (issue #30)', () => {
       const user = await prisma.user.findUnique({ where: { email } });
       expect(user.resetPasswordToken).toBeNull();
       expect(user.resetPasswordExpires).toBeNull();
+      expect(user.resetPasswordIssuedAt).toBeInstanceOf(Date);
       expect(user.token).toBeNull();
 
       // old session no longer works
@@ -281,6 +284,7 @@ describe('Password reset (issue #30)', () => {
       const user = await prisma.user.findUnique({ where: { email } });
       expect(user.resetPasswordToken).toBeNull();
       expect(user.resetPasswordExpires).toBeNull();
+      expect(user.resetPasswordIssuedAt).toBeInstanceOf(Date);
       expect(user.token).toBeNull();
 
       const oldCurrent = await request(app)
@@ -317,6 +321,55 @@ describe('Password reset (issue #30)', () => {
 
       const oldSignin = await request(app).post('/api/auth/signin').send({ email, password: oldPassword });
       expect(oldSignin.statusCode).toBe(200);
+    });
+
+    it('preserves resetPasswordIssuedAt after reset and enforces 60s cooldown with controlled clock', async () => {
+      const baseTime = new Date('2026-12-25T10:00:00.000Z').getTime();
+      jest.useFakeTimers({
+        doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'setInterval', 'hrtime', 'performance', 'queueMicrotask'],
+      });
+      jest.setSystemTime(baseTime);
+
+      const { email } = await signup();
+      const fetchMock = mockBrevo();
+
+      // t = 0s: first reset email issued
+      await request(app).post('/api/auth/forgot-password').send({ email }).expect(200);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      const rawToken1 = tokenFromEmail(fetchMock);
+      const afterRequest = await prisma.user.findUnique({ where: { email } });
+      expect(afterRequest.resetPasswordIssuedAt.getTime()).toBe(baseTime);
+
+      // t = 10s: password reset succeeds; token & expiry cleared, issuedAt preserved
+      jest.setSystemTime(baseTime + 10 * 1000);
+      await request(app)
+        .post('/api/auth/reset-password')
+        .send({ token: rawToken1, password: 'brandNewPass9' })
+        .expect(200);
+
+      const afterReset = await prisma.user.findUnique({ where: { email } });
+      expect(afterReset.resetPasswordToken).toBeNull();
+      expect(afterReset.resetPasswordExpires).toBeNull();
+      expect(afterReset.token).toBeNull();
+      expect(afterReset.resetPasswordIssuedAt.getTime()).toBe(baseTime);
+
+      // t = 59s: still inside 60s cooldown -> no second email sent
+      jest.setSystemTime(baseTime + 59 * 1000);
+      const duringCooldown = await request(app).post('/api/auth/forgot-password').send({ email }).expect(200);
+      expect(duringCooldown.body).toEqual({ message: GENERIC_MESSAGE });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      const stillCooling = await prisma.user.findUnique({ where: { email } });
+      expect(stillCooling.resetPasswordToken).toBeNull();
+      expect(stillCooling.resetPasswordIssuedAt.getTime()).toBe(baseTime);
+
+      // t = 60s: cooldown elapsed -> new link issued and emailed
+      jest.setSystemTime(baseTime + 60 * 1000);
+      const afterCooldown = await request(app).post('/api/auth/forgot-password').send({ email }).expect(200);
+      expect(afterCooldown.body).toEqual({ message: GENERIC_MESSAGE });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      const reissued = await prisma.user.findUnique({ where: { email } });
+      expect(reissued.resetPasswordToken).toBeTruthy();
+      expect(reissued.resetPasswordIssuedAt.getTime()).toBe(baseTime + 60 * 1000);
     });
 
     it('returns 400 for an expired link', async () => {

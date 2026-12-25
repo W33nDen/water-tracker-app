@@ -131,25 +131,26 @@ const logout = async (userId) => {
 const requestPasswordReset = async (email) => {
   const normalizedEmail = email.trim().toLowerCase();
   const ttlMs = config.resetPasswordTtlMinutes * 60 * 1000;
-  const now = Date.now();
-  const cooldownCutoff = new Date(now + ttlMs - RESET_EMAIL_COOLDOWN_MS);
-  const newExpires = new Date(now + ttlMs);
+  const now = new Date();
+  const cooldownCutoff = new Date(now.getTime() - RESET_EMAIL_COOLDOWN_MS);
+  const newExpires = new Date(now.getTime() + ttlMs);
   const rawToken = crypto.randomBytes(32).toString('hex');
 
-  // Atomically check existence + cooldown and persist the new hashed token.
-  // If the email doesn't exist or the previous token was issued less than
-  // RESET_EMAIL_COOLDOWN_MS ago, count is 0 and no email is sent.
+  // Atomically check existence + cooldown (using resetPasswordIssuedAt so that
+  // completing a reset does not bypass the cooldown) and persist the new hashed
+  // token, expiry, and issue timestamp.
   const updated = await prisma.user.updateMany({
     where: {
       email: normalizedEmail,
       OR: [
-        { resetPasswordExpires: null },
-        { resetPasswordExpires: { lte: cooldownCutoff } },
+        { resetPasswordIssuedAt: null },
+        { resetPasswordIssuedAt: { lte: cooldownCutoff } },
       ],
     },
     data: {
       resetPasswordToken: hashResetToken(rawToken),
       resetPasswordExpires: newExpires,
+      resetPasswordIssuedAt: now,
     },
   });
 
