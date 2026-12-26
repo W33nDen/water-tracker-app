@@ -112,6 +112,8 @@ describe('Password reset (issues #30, #44)', () => {
       const after = await getUser(email);
       expect(after.resetPasswordToken).toBeNull();
       expect(after.resetPasswordExpires).toBeNull();
+      // Consuming a reset link does not clear or restart the resend cooldown.
+      expect(after.resetPasswordSentAt).toEqual(stored.resetPasswordSentAt);
       expect(after.token).toBeNull();
 
       const current = await request(app)
