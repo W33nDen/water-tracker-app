@@ -12,6 +12,18 @@ export async function signinRequest({ email, password }) {
   return data;
 }
 
+/** POST /api/auth/forgot-password → { message } (issue #30) */
+export async function forgotPasswordRequest({ email }) {
+  const { data } = await api.post('/auth/forgot-password', { email });
+  return data;
+}
+
+/** POST /api/auth/reset-password → { message } (issue #30) */
+export async function resetPasswordRequest({ token, password }) {
+  const { data } = await api.post('/auth/reset-password', { token, password });
+  return data;
+}
+
 /**
  * Turns an axios error into a message suitable for a toast.
  * Backend errors look like { message: string }.

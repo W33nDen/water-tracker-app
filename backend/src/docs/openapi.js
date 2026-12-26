@@ -171,6 +171,13 @@ const openapiSpec = {
           servings: { type: 'integer', minimum: 0, example: 6 },
         },
       },
+      Message: {
+        type: 'object',
+        required: ['message'],
+        properties: {
+          message: { type: 'string' },
+        },
+      },
       Error: {
         type: 'object',
         required: ['message'],
@@ -362,6 +369,93 @@ const openapiSpec = {
         responses: {
           204: { description: 'Успішний вихід (без тіла відповіді)' },
           401: { $ref: '#/components/responses/Unauthorized' },
+        },
+      },
+    },
+    '/api/auth/forgot-password': {
+      post: {
+        tags: ['Auth'],
+        summary: 'Запит на відновлення пароля',
+        description:
+          'Надсилає на email посилання `CLIENT_URL/reset-password?token=...` (дійсне `RESET_PASSWORD_TTL_MINUTES`, за замовчуванням 60 хв). ' +
+          'Відповідь завжди однакова (200): незалежно від того, чи зареєстрований email, чи діє пауза між листами (1 хв) і чи спрацювала пошта. ' +
+          'Лист надсилається у фоні; новий запит анулює попереднє посилання. ' +
+          'Без `BREVO_API_KEY` лист не надсилається, а в development посилання друкується в консоль сервера.',
+        operationId: 'forgotPassword',
+        security: [],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['email'],
+                properties: { email: { type: 'string', format: 'email' } },
+              },
+              example: { email: 'olena@example.com' },
+            },
+          },
+        },
+        responses: {
+          200: {
+            description: 'Запит прийнято',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/Message' },
+                example: { message: 'If an account with this email exists, we have sent a password reset link' },
+              },
+            },
+          },
+          400: { $ref: '#/components/responses/ValidationError' },
+        },
+      },
+    },
+    '/api/auth/reset-password': {
+      post: {
+        tags: ['Auth'],
+        summary: 'Встановити новий пароль',
+        description:
+          'Змінює пароль за токеном з листа. Токен одноразовий (перевіряється й анулюється одним атомарним запитом); усі активні сесії користувача завершуються.',
+        operationId: 'resetPassword',
+        security: [],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['token', 'password'],
+                properties: {
+                  token: { type: 'string', pattern: '^[a-f0-9]{64}$', description: 'Токен з посилання в листі' },
+                  password: { type: 'string', minLength: 8, maxLength: 64 },
+                },
+              },
+              example: {
+                token: '3f8a0c5e9b2d4f6a8c0e2b4d6f8a0c2e4b6d8f0a2c4e6b8d0f2a4c6e8b0d2f4a',
+                password: 'MyNewSecret123',
+              },
+            },
+          },
+        },
+        responses: {
+          200: {
+            description: 'Пароль змінено',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/Message' },
+                example: { message: 'Password has been changed' },
+              },
+            },
+          },
+          400: {
+            description: 'Помилка валідації або посилання недійсне/прострочене',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/Error' },
+                example: { message: 'Reset link is invalid or has expired', stack: null },
+              },
+            },
+          },
         },
       },
     },
